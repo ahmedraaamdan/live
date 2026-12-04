@@ -2152,3 +2152,116 @@ img { -webkit-user-drag: none; }
 @media (prefers-reduced-motion: reduce) {
   .verified-seal::after { animation: none; }
 }
+
+/* ── Public-page polish (design audit) ─────────────────────────────────── */
+
+/* Footer bottom bar: copyright on one side, founder credit on the other. */
+.site-footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+}
+/* The copyright inherited the page's dark muted ink on the always-dark footer
+   and a forced LTR order that put the © at the wrong end of the Arabic line. */
+.site-footer-bottom .footer-copy {
+  color: #94a3b8;
+  direction: inherit;
+}
+.footer-founder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0;
+  color: #94a3b8;
+  font-size: 0.73rem;
+  line-height: 1.9;
+}
+.footer-founder a {
+  color: #f8f9fd;
+  text-decoration: underline;
+  text-decoration-color: rgb(248 249 253 / 0.35);
+  text-underline-offset: 4px;
+}
+.footer-founder a:hover {
+  text-decoration-color: currentColor;
+}
+.footer-founder .footer-founder-linkedin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #1c202d;
+  border-radius: 999px;
+  background: #0c0e15;
+  text-decoration: none;
+}
+.footer-founder .footer-founder-linkedin:hover {
+  border-color: var(--studio-accent);
+}
+.footer-founder a:focus-visible {
+  outline: 2px solid #f8f9fd;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* The 404 page now sits between the shared header and footer. */
+.not-found-shell-framed {
+  min-height: min(70dvh, 640px);
+  padding-block: 72px;
+}
+
+/* Fine print was set between 8.8px and 10px; keep it small but readable. */
+.inquiry-privacy,
+.studio-demo-note,
+.studio-final-footnote {
+  font-size: 0.7rem;
+}
+
+@media (max-width: 760px) {
+  .inquiry-privacy,
+  .studio-demo-note,
+  .studio-final-footnote {
+    font-size: 0.68rem;
+  }
+  /* Footer links were 14px-tall touch targets. */
+  .footer-col-list {
+    gap: 0;
+  }
+  .footer-col-list a {
+    display: inline-block;
+    padding-block: 8px;
+  }
+  .footer-col-title {
+    margin-bottom: 8px;
+  }
+  .site-footer-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    padding-block: 20px 26px;
+  }
+  .footer-founder a {
+    display: inline-block;
+    padding-block: 6px;
+  }
+  .footer-founder .footer-founder-linkedin {
+    display: inline-flex;
+    min-height: 40px;
+    padding-block: 0;
+  }
+}
+
+/* The 28px round follow button keeps its size; touch gets a larger hit area. */
+@media (pointer: coarse) {
+  .follow-button {
+    position: relative;
+  }
+  .follow-button::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}

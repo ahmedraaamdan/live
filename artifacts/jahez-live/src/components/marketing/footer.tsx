@@ -3,7 +3,7 @@ import { Twitter } from 'lucide-react';
 import { Logo } from '@/components/marketing/signal-mark';
 import { footerGroup } from '@/lib/routes';
 import { isConfigured, siteConfig } from '@/lib/site-config';
-import { FacebookIcon, InstagramIcon, TikTokIcon, YouTubeIcon } from '@/components/marketing/social-icons';
+import { FacebookIcon, InstagramIcon, LinkedInIcon, TikTokIcon, YouTubeIcon } from '@/components/marketing/social-icons';
 
 const socialLinks = [
   { key: 'instagram', href: siteConfig.social.instagram, icon: InstagramIcon, label: 'انستجرام' },
@@ -66,7 +66,7 @@ export function Footer() {
             {PRODUCTS.map((product) => (
               <li key={product.href}>
                 <a href={`${product.href}?utm_source=live&utm_medium=footer`}>
-                  <span dir="ltr">{product.name}</span>: {product.line}
+                  <span className="footer-product-name">{product.name}</span>: {product.line}
                 </a>
               </li>
             ))}
@@ -76,6 +76,25 @@ export function Footer() {
       <div className="container-wide site-footer-bottom">
         {/* The year is baked in at build time; the client may be in a newer one. */}
         <span className="footer-copy" suppressHydrationWarning>© {year} جاهز Live</span>
+        <p className="footer-founder" data-testid="footer-founder">
+          <span>
+            جاهز من تأسيس{' '}
+            <a href={siteConfig.founder.url} target="_blank" rel="noopener" data-testid="link-founder-portfolio">
+              {siteConfig.founder.nameAr}
+            </a>
+          </span>
+          <a
+            className="footer-founder-linkedin"
+            href={siteConfig.founder.linkedin}
+            target="_blank"
+            rel="noopener"
+            aria-label={`${siteConfig.founder.nameAr} على لينكدإن`}
+            data-testid="link-founder-linkedin"
+          >
+            <LinkedInIcon size={13} />
+            <span>لينكدإن</span>
+          </a>
+        </p>
       </div>
     </footer>
   );
