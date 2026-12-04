@@ -31,6 +31,14 @@ export const siteConfig = {
     facebook: 'https://www.facebook.com/gahez.space',
   },
 
+  /** The founder and owner of Gahez: credited in the footer and in the Organization schema. */
+  founder: {
+    nameAr: 'أحمد رمضان',
+    nameEn: 'Ahmed Ramadan',
+    url: 'https://ahmed.gahez.space/',
+    linkedin: 'https://www.linkedin.com/in/ahmedraaamadan',
+  },
+
   /** Legal/registration details for the legal pages — fill in once available. */
   legalEntityName: '',
   legalContactAddress: '',

@@ -24,6 +24,13 @@ export function organizationJsonLd() {
     alternateName: 'جاهز',
     url: 'https://gahez.space/',
     foundingDate: '2026-07',
+    founder: {
+      '@type': 'Person',
+      name: siteConfig.founder.nameEn,
+      alternateName: siteConfig.founder.nameAr,
+      url: siteConfig.founder.url,
+      sameAs: [siteConfig.founder.linkedin],
+    },
     logo: 'https://gahez.space/Assets/icon-512.png',
     ...(sameAs.length ? { sameAs } : {}),
   };
