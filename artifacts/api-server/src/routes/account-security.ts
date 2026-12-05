@@ -41,7 +41,7 @@ router.post("/auth/mfa", async (req, res) => {
   enforce(LIMITS.mfaIp, String(req.ip));
   const { challenge, code } = parse(codeSchema.extend({ challenge: z.string().min(30).max(100) }), req.body);
   const pending = await db.query.securityChallengesTable.findFirst({ where: and(eq(securityChallengesTable.tokenHash, sha256(challenge)), eq(securityChallengesTable.purpose, "login"), gt(securityChallengesTable.expiresAt, new Date())) });
-  if (!pending) throw badRequest("انتهت محاولة الدخول. أدخل كلمة المرور مجددًا.");
+  if (!pending?.userId) throw badRequest("انتهت محاولة الدخول. سجّل الدخول مجددًا.");
   const result = await consumeMfa(pending.userId, code, challenge);
   if (!result.ok) throw badRequest(result.error);
   const user = await db.query.usersTable.findFirst({ where: eq(usersTable.id, pending.userId) });

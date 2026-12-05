@@ -24,7 +24,7 @@ router.get("/auth/social/:provider/callback",async(req,res)=>{
  const finish=(status:string)=>res.redirect(303,`${env.appUrl}/t/verification?social=${status}`);
  if(!config.secret||!validBrokerState(state,service,config.secret))return void finish("invalid");
  const pending=await db.query.securityChallengesTable.findFirst({where:and(eq(securityChallengesTable.tokenHash,sha256(state)),eq(securityChallengesTable.purpose,`link_${service}`),gt(securityChallengesTable.expiresAt,new Date()))});
- if(!pending?.payloadEnc)return void finish("expired");
+ if(!pending?.payloadEnc||!pending.userId)return void finish("expired");
  let payload:{nonce:string;verifier:string};try{payload=JSON.parse(openSecret(pending.payloadEnc,"oauth"));}catch{return void finish("invalid");}
  const cookie=(req.headers.cookie??"").split(";").map(value=>value.trim()).find(value=>value.startsWith(`gl_link_${service}=`))?.slice(`gl_link_${service}=`.length)??"";
  if(!cookie||!timingSafeEqual(Buffer.from(sha256(cookie)),Buffer.from(sha256(payload.nonce))))return void finish("invalid");

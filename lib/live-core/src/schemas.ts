@@ -31,6 +31,9 @@ export const signupSchema = z.object({
   childCode: z.string().trim().max(20).optional(),
 });
 export type SignupInput = z.input<typeof signupSchema>;
+export const socialSignupSchema = signupSchema.omit({ password: true }).extend({
+  socialTicket: z.string().regex(/^[a-zA-Z0-9_-]{30,128}$/),
+});
 
 export const loginSchema = z.object({ email, password: z.string().min(1, { message: "اكتب الباسورد" }) });
 export type LoginInput = z.input<typeof loginSchema>;

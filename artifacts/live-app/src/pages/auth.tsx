@@ -1,5 +1,6 @@
 import { ThemeToggle } from '@/components/account-menu';
 import { MfaLogin } from '@/components/mfa-login';
+import { SocialButtons, type SocialResult } from '@/components/social-buttons';
 import type { LoginResult } from '@workspace/live-core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, BookOpenCheck, GraduationCap, Presentation, ShieldCheck, Users, Video } from 'lucide-react';
@@ -11,6 +12,7 @@ import {
   detectCountryFromTimezone,
   loginSchema,
   signupSchema,
+  socialSignupSchema,
   type AuthResult,
   type SignupRole,
 } from '@workspace/live-core';
@@ -64,13 +66,14 @@ export function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [mfaChallenge, setMfaChallenge] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const finishLogin = (r: LoginResult) => {
+    if ('requiresMfa' in r) { setMfaChallenge(r.challenge); setForm(current => ({ ...current, password: '' })); return; }
+    signIn(r);
+    navigate(next ?? homePath(r.me.user.role), { replace: true });
+  };
   const login = useMutation({
     mutationFn: (body: typeof form) => api<LoginResult>('/auth/login', { body }),
-    onSuccess: (r) => {
-      if ('requiresMfa' in r) { setMfaChallenge(r.challenge); setForm(current => ({ ...current, password: '' })); return; }
-      signIn(r);
-      navigate(next ?? homePath(r.me.user.role), { replace: true });
-    },
+    onSuccess: finishLogin,
     onError: (e) => setError(errorMessage(e)),
   });
   if (me && !login.isPending) return <Redirect to={next ?? homePath(me.user.role)} />;
@@ -107,6 +110,7 @@ export function Login() {
           دخول
         </Button>
       </form>
+      <SocialButtons mode="login" onComplete={(result) => { if (result.status === 'authenticated') finishLogin(result.login); }} />
     </AuthLayout>
   );
 }
@@ -119,6 +123,8 @@ export function Signup() {
   const childCode = search.get('code') ?? '';
   const initialRole = (['student', 'teacher', 'parent'] as const).find((r) => r === search.get('role')) ?? (childCode ? 'parent' : 'student');
   const [role, setRole] = useState<SignupRole>(initialRole);
+  const [social, setSocial] = useState<Extract<SocialResult, { status: 'signup' }> | null>(null);
+  const [socialMfa, setSocialMfa] = useState<string | null>(null);
 
   const detected = detectCountryFromTimezone();
   const [country, setCountry] = useState<string>(detected.code);
@@ -148,6 +154,7 @@ export function Signup() {
     onError: (e) => setError(errorMessage(e)),
   });
   if (me && !signup.isPending) return <Redirect to={next ?? homePath(me.user.role)} />;
+  if (socialMfa) return <AuthLayout title="خطوة أخيرة للدخول"><MfaLogin challenge={socialMfa} onBack={() => setSocialMfa(null)} onAuthenticated={(result) => { signIn(result); navigate(next ?? homePath(result.me.user.role), { replace: true }); }} /></AuthLayout>;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -159,12 +166,12 @@ export function Signup() {
       country,
       curriculum,
       track: track || undefined,
-      password: form.password,
+      ...(social ? { socialTicket: social.ticket } : { password: form.password }),
       ...(role === 'student' && { grade: grade || undefined, parentEmail: form.parentEmail }),
       ...(role === 'teacher' && { subject: subject || undefined }),
       ...(role === 'parent' && form.childCode && { childCode: form.childCode }),
     };
-    const v = signupSchema.safeParse(body);
+    const v = (social ? socialSignupSchema : signupSchema).safeParse(body);
     if (!v.success) return setError(v.error.issues[0]?.message ?? null);
     setError(null);
     signup.mutate(body);
@@ -183,6 +190,20 @@ export function Signup() {
         </>
       }
     >
+      {social ? (
+        <Button variant="text" onClick={() => { setSocial(null); setForm((current) => ({ ...current, email: '' })); }}>استخدم بريدًا آخر</Button>
+      ) : (
+        <SocialButtons mode="signup" onComplete={(result) => {
+          if (result.status === 'signup') {
+            setSocial(result);
+            setError(null);
+            setForm((current) => ({ ...current, email: result.email, name: result.name.trim().slice(0, 80) || current.name }));
+          } else if (result.status === 'authenticated') {
+            if ('requiresMfa' in result.login) setSocialMfa(result.login.challenge);
+            else { signIn(result.login); navigate(next ?? homePath(result.login.me.user.role), { replace: true }); }
+          }
+        }} />
+      )}
       <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
         <Segmented
           ariaLabel="نوع الحساب"
@@ -222,6 +243,7 @@ export function Signup() {
           inputMode="email"
           ltr
           value={form.email}
+          readOnly={Boolean(social)}
           onChange={set('email')}
         />
 
@@ -238,7 +260,7 @@ export function Signup() {
           hint="مطلوب لإشعارات الحصص والتحقق"
         />
 
-        <TextField
+        {!social && <TextField
           label="كلمة المرور"
           type="password"
           autoComplete="new-password"
@@ -246,7 +268,7 @@ export function Signup() {
           value={form.password}
           onChange={set('password')}
           hint="8 أحرف على الأقل"
-        />
+        />}
 
         {/* الطالب: اختيار المنهج والصف والمسار */}
         {role === 'student' && (

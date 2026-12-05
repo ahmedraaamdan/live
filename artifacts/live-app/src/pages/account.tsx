@@ -1,4 +1,5 @@
 import { MediaUpload } from '@/components/media-upload';
+import { SocialAccounts } from '@/components/social-buttons';
 import { ProfileLinksEditor, linkDraft, type LinkDraft } from '@/components/profile-links-editor';
 import { ShareTeacherCard } from '@/components/share-teacher-card';
 import { QueryError } from '@/components/query-error';
@@ -74,6 +75,7 @@ export function Account() {
     <>
       <TopBar title="حسابي" large />
       <Page>
+        {me.user.role !== 'admin' && !me.impersonation && <SocialAccounts key={me.user.id} />}
         <Card pad="lg" className="mb-4 flex items-center gap-4">
           <Avatar name={me.user.name} src={avatarUrl || null} size="lg" />
           <div className="min-w-0">

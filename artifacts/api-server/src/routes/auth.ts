@@ -6,6 +6,7 @@ import {
   db,
   parentLinksTable,
   passwordResetsTable,
+  securityChallengesTable,
   sessionsTable,
   studentProfilesTable,
   teacherProfilesTable,
@@ -19,6 +20,7 @@ import {
   profileUpdateSchema,
   resetSchema,
   signupSchema,
+  socialSignupSchema,
   type AuthResult,
 } from "@workspace/live-core";
 import { bearer, createSession, destroySession, hashPassword, randomToken, requireRole, requireUser, sha256, verifyPassword } from "../lib/auth";
@@ -28,6 +30,7 @@ import { sendParentInvite, sendPasswordReset, sendWelcome } from "../lib/emails"
 import { env } from "../lib/env";
 import { badRequest, conflict, parse, unauthorized } from "../lib/http";
 import { allow, enforce, forgive, LIMITS } from "../lib/rate-limit";
+import { socialChallenge, socialFields, socialIdentityColumn, socialSignupIdentity } from "../lib/social-auth";
 
 const router = Router();
 
@@ -41,20 +44,30 @@ async function uniqueLinkCode(): Promise<string> {
 
 router.post("/auth/signup", async (req, res) => {
   enforce(LIMITS.signupIp, String(req.ip));
-  const input = parse(signupSchema, req.body);
+  const social = req.body?.socialTicket !== undefined ? parse(socialSignupSchema, req.body) : null;
+  const input = social ?? parse(signupSchema, req.body);
+  const identity = social ? await socialSignupIdentity(social.socialTicket) : null;
+  if (identity && identity.email !== input.email) throw badRequest("لازم تستخدم نفس بريد حساب جوجل أو فيسبوك");
   const exists = await db.query.usersTable.findFirst({ where: eq(usersTable.email, input.email) });
   if (exists) throw conflict("الإيميل ده عليه حساب بالفعل، سجّل دخول", "email_taken");
 
   // Public registration cannot grant administrator privileges based on an unverified email.
   // Existing admin accounts retain their role; provisioning is an operator action.
   const role = input.role;
-  const passwordHash = await hashPassword(input.password);
+  const passwordHash = await hashPassword("password" in input ? input.password : randomToken());
   const childCode = input.childCode?.toUpperCase();
   // Before the transaction: it queries outside it, and must not wait on it.
   const linkCode = role === "student" ? await uniqueLinkCode() : "";
 
   const user = await db.transaction(async (tx) => {
+    if (social && identity) {
+      const [claimed] = await tx.delete(securityChallengesTable).where(socialChallenge(social.socialTicket, "social_signup")).returning();
+      if (!claimed) throw badRequest("انتهت صلاحية التسجيل. جرّب مرة تانية.");
+      const linked = await tx.query.userSecurityTable.findFirst({ where: eq(socialIdentityColumn(identity.provider), identity.subject) });
+      if (linked) throw conflict("الحساب ده اتربط بالفعل. سجّل دخولك.");
+    }
     const [u] = await tx.insert(usersTable).values({ role, name: input.name, email: input.email, phone: input.phone, country: input.country, passwordHash }).returning();
+    if (identity) await tx.insert(userSecurityTable).values({ userId: u!.id, ...socialFields(identity) });
     if (role === "teacher") await tx.insert(teacherProfilesTable).values({ userId: u!.id, subject: input.subject, country: input.country, curriculum: input.curriculum, track: input.track });
     if (role === "student")
       await tx.insert(studentProfilesTable).values({ userId: u!.id, grade: input.grade, country: input.country, curriculum: input.curriculum, track: input.track, parentEmail: input.parentEmail, linkCode });

@@ -12,7 +12,7 @@ export const userSecurityTable = pgTable("user_security", {
 });
 /** One-use login and social-binding challenges. Raw tokens never enter the database. */
 export const securityChallengesTable = pgTable("security_challenges", {
-  tokenHash: text("token_hash").primaryKey(), userId: uuid("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").primaryKey(), userId: uuid("user_id").references(() => usersTable.id, { onDelete: "cascade" }),
   purpose: text("purpose").notNull(), sessionHash: text("session_hash"), payloadEnc: text("payload_enc"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [index("security_challenges_user_idx").on(t.userId), index("security_challenges_expiry_idx").on(t.expiresAt)]);
