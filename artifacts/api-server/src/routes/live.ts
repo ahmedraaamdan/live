@@ -1,6 +1,6 @@
 import { assertCanRunLecture } from "../lib/teacher-verification";
 import { Router } from "express";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import {
   attendanceTable,
   boardOpsTable,
@@ -229,6 +229,21 @@ router.post("/lectures/:id/messages", async (req, res) => {
   res.status(201).json(dto);
 });
 
+/** The teacher (or an admin) removes a message from the class chat, with its replies. */
+router.delete("/messages/:id", async (req, res) => {
+  const user = requireRole(req, "teacher", "admin");
+  const id = uuidParam(req.params.id);
+  const msg = await db.query.lectureMessagesTable.findFirst({ where: eq(lectureMessagesTable.id, id) });
+  if (!msg) throw notFound();
+  assertOwner(user, await getLecture(msg.lectureId));
+  const removed = await db.delete(lectureMessagesTable)
+    .where(and(eq(lectureMessagesTable.lectureId, msg.lectureId), or(eq(lectureMessagesTable.id, id), eq(lectureMessagesTable.parentId, id))))
+    .returning({ id: lectureMessagesTable.id });
+  const ids = removed.map((r) => r.id);
+  publish(msg.lectureId, { type: "message_delete", ids });
+  res.json({ ids });
+});
+
 router.patch("/messages/:id", async (req, res) => {
   const user = requireRole(req, "teacher", "admin");
   const id = uuidParam(req.params.id);
@@ -236,6 +251,7 @@ router.patch("/messages/:id", async (req, res) => {
   if (!msg) throw notFound();
   assertOwner(user, await getLecture(msg.lectureId));
   const input = parse(messagePatchSchema, req.body);
+  if (input.answered === undefined && input.pinned === undefined) throw badRequest("لا يوجد ما يُحدَّث");
   const [m] = await db.update(lectureMessagesTable).set(input).where(eq(lectureMessagesTable.id, id)).returning();
   const author = await db.query.usersTable.findFirst({ where: eq(usersTable.id, m!.userId) });
   const dto = toMessage(m!, author!);

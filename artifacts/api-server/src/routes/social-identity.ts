@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { and, eq, gt, lt } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { db, securityChallengesTable, sessionsTable, userSecurityTable, usersTable } from "@workspace/db";
 import { bearer, requireRole, sha256 } from "../lib/auth";
 import { requireDirectAccount } from "../lib/teacher-verification";
@@ -40,8 +40,10 @@ router.get("/auth/social/:provider/callback",async(req,res)=>{
   const identity=await exchangeIdentity(service,code,payload.nonce,payload.verifier);
   const fields=service==="google"?{googleSubject:identity.subject,googleEmail:identity.email}:{facebookSubject:identity.subject,facebookName:identity.name,facebookEmail:identity.email||null};
   // Unique provider subjects stop one social identity from linking to several teacher accounts.
-  await db.insert(userSecurityTable).values({userId:user.id,...fields}).onConflictDoUpdate({target:userSecurityTable.userId,set:fields});
-  return void finish("linked");
+  // Never swap a sign-in identity the teacher already linked: that would silently change who can log in.
+  const column=service==="google"?userSecurityTable.googleSubject:userSecurityTable.facebookSubject;
+  const [saved]=await db.insert(userSecurityTable).values({userId:user.id,...fields}).onConflictDoUpdate({target:userSecurityTable.userId,set:fields,setWhere:or(isNull(column),eq(column,identity.subject))}).returning();
+  return void finish(saved?"linked":"failed");
  }catch{return void finish("failed");}
 });
 export default router;

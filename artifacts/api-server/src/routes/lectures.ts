@@ -174,6 +174,11 @@ router.get("/student/home", async (req, res) => {
 
 // ---------------------------------------------------------------- one lecture
 
+/** Checkout always charges EGP, so a paid class priced in another currency would charge the wrong amount. */
+function assertChargeableCurrency(priceCents: number, currency: string | null | undefined) {
+  if (priceCents > 0 && (currency ?? "EGP") !== "EGP") throw badRequest("الدفع متاح بالجنيه المصري فقط حاليًا. اختر الجنيه المصري للحصة المدفوعة، أو اجعلها مجانية.");
+}
+
 /** The most students a class can seat: what the teacher asked for, within the live limit and the trial limit. */
 async function seatLimit(user: User, asked: number | null | undefined) {
   const room = env.livekit.maxParticipants > 1 ? env.livekit.maxParticipants - 1 : null;
@@ -185,6 +190,7 @@ async function seatLimit(user: User, asked: number | null | undefined) {
 router.post("/lectures", async (req, res) => {
   const user = requireRole(req, "teacher");
   const input = parse(lectureInputSchema, req.body);
+  assertChargeableCurrency(input.priceCents, input.currency);
   await assertCanRunLecture(user, input);
   await assertTrialRoom(user);
   await assertOwnedMediaUrl(user.id, input.coverUrl, true);
@@ -245,6 +251,11 @@ router.patch("/lectures/:id", async (req, res) => {
   assertOwner(user, lecture);
   if (!["draft", "scheduled"].includes(lecture.status)) throw badRequest("مينفعش تعدّل حصة بدأت أو خلصت");
   const input = parse(lectureInputSchema, req.body);
+  // The schema fills in defaults: a field the client did not send keeps its saved value.
+  const sent = (key: string) => typeof req.body === "object" && req.body !== null && key in req.body;
+  const currency = sent("currency") ? input.currency : lecture.currency;
+  const curriculum = sent("curriculum") ? input.curriculum : lecture.curriculum;
+  assertChargeableCurrency(input.priceCents, currency);
   await assertCanRunLecture(user, input);
   await assertOwnedMediaUrl(user.id, input.coverUrl, true);
   if (env.livekit.maxParticipants > 1 && input.capacity != null && input.capacity > env.livekit.maxParticipants - 1) throw badRequest(`حد التجربة الحالي ${env.livekit.maxParticipants - 1} طالبًا للحصة`);
@@ -253,7 +264,7 @@ router.patch("/lectures/:id", async (req, res) => {
     .from(bookingsTable)
     .where(and(eq(bookingsTable.lectureId, lecture.id), eq(bookingsTable.status, "confirmed")))) as [{ n: number }];
   const booked = Number(n);
-  if (booked > 0 && input.priceCents !== lecture.priceCents) throw badRequest("فيه طلاب حجزوا، مينفعش تغيّر السعر دلوقتي");
+  if (booked > 0 && (input.priceCents !== lecture.priceCents || currency !== lecture.currency)) throw badRequest("حجز طلاب هذه الحصة، فلا يمكن تغيير سعرها أو عملتها الآن.");
   if (booked > 0 && !input.publish) throw badRequest("فيه طلاب حجزوا هذه الحصة، فلا يمكن إرجاعها إلى مسودة. إذا لن تقدمها، ألغها ليُرد لهم ما دفعوه.");
   if (booked > 0 && input.capacity != null && input.capacity < booked) throw badRequest(`حجز ${booked} طالبًا هذه الحصة، فلا يمكن جعل المقاعد أقل من ذلك.`);
   const startsAt = new Date(input.startsAt);
@@ -272,9 +283,9 @@ router.patch("/lectures/:id", async (req, res) => {
         title: input.title,
         subject: input.subject,
         grade: input.grade,
-        curriculum: input.curriculum ?? lecture.curriculum,
+        curriculum,
         track: input.track !== undefined ? input.track : lecture.track,
-        currency: input.currency ?? lecture.currency,
+        currency,
         description: input.description,
         coverUrl: input.coverUrl,
         startsAt,
@@ -326,7 +337,7 @@ router.get("/lectures/:id/bookings", async (req, res) => {
     pricePaidCents: b.pricePaidCents,
     createdAt: b.createdAt.toISOString(),
     confirmedAt: b.confirmedAt?.toISOString() ?? null,
-    student: { ...toMini(u), email: u.email, grade },
+    student: { ...toMini(u), ...(user.role === "admin" && { email: u.email }), grade },
   }));
   res.json(body);
 });
@@ -362,7 +373,7 @@ router.get("/lectures/:id/attendance", async (req, res) => {
 router.post("/lectures/:id/book", async (req, res) => {
   const student = requireRole(req, "student");
   const lectureId = uuidParam(req.params.id);
-  const { phone } = parse(bookingInputSchema, req.body);
+  const { phone, client } = parse(bookingInputSchema, req.body ?? {});
   // The checkout needs a number: the booking step can add one without leaving the page.
   const user = phone && phone !== student.phone ? (await db.update(usersTable).set({ phone }).where(eq(usersTable.id, student.id)).returning())[0]! : student;
   const { lecture, booking, alreadyConfirmed } = await db.transaction(async tx => {
@@ -374,6 +385,7 @@ router.post("/lectures/:id/book", async (req, res) => {
     const [teacher] = await tx.select({ suspended: usersTable.suspended }).from(usersTable).where(eq(usersTable.id, lecture.teacherId));
     if (!["scheduled", "live"].includes(lecture.status) || endsAt(lecture) < new Date() || teacher?.suspended) throw badRequest("الحجز مغلق لهذه الحصة");
     if (lecture.priceCents > 0 && provider.name === "easykash" && !user.phone?.trim()) throw badRequest("أضف رقم هاتفك لمتابعة الدفع.", "phone_required");
+    if (lecture.priceCents > 0 && lecture.currency !== "EGP") throw badRequest("الدفع لهذه الحصة غير متاح: سعرها بعملة غير الجنيه المصري. تواصل مع المدرس.", "currency_unsupported");
     if (lecture.priceCents > 0 && !paymentConfigured) throw badRequest("الدفع الإلكتروني غير متاح حاليًا. لم يُنشأ حجز أو تُحجز أموال.", "payments_unavailable");
     if (lecture.capacity) {
       const holdSince = new Date(Date.now() - PENDING_HOLD_MIN * 60_000);
@@ -402,7 +414,9 @@ router.post("/lectures/:id/book", async (req, res) => {
     .returning();
   let checkout: { checkoutUrl: string; providerRef: string | null };
   try {
-    checkout = await provider.createCheckout({ payment: payment!, lecture, payer: user });
+    // From the app, the result page hands the student back to the app (see checkout.tsx).
+    const returnUrl = `${env.appUrl}/checkout/${payment!.id}${client === "app" ? "?app=1" : ""}`;
+    checkout = await provider.createCheckout({ payment: payment!, lecture, payer: user, returnUrl });
   } catch (err) {
     logger.error({ err }, "createCheckout failed");
     await failPayment(payment!.id);

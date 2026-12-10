@@ -10,6 +10,23 @@ import { cn } from '@/lib/cn';
 import { money } from '@/lib/format';
 import { Banner, Button, Card, Logo, PageSpinner, Spinner } from '@/ui';
 
+/** The browser page a payment started in the app returns to: it opens the app on the same result. */
+export function ReturnToApp({ id }: { id: string }) {
+  const appUrl = `gahezlive://checkout/${encodeURIComponent(id)}`;
+  useEffect(() => { window.location.assign(appUrl); }, [appUrl]);
+  return (
+    <div className="grid min-h-dvh place-items-center bg-background px-5 pt-safe pb-safe">
+      <div className="w-full max-w-md text-center">
+        <Logo className="mb-10" />
+        <Smartphone className="mx-auto mb-4 size-12 text-primary" aria-hidden="true" />
+        <h1 className="text-headline-sm">ارجع إلى تطبيق جاهز Live</h1>
+        <p className="mt-2 text-body-lg text-on-surface-variant">انتهت خطوة الدفع. ستجد نتيجة العملية وحجزك في التطبيق.</p>
+        <Button className="mt-6" block onClick={() => window.location.assign(appUrl)}>فتح التطبيق</Button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Where the gateway sends the student back. The redirect itself proves
  * nothing, so this polls our API until the webhook has settled the payment.
@@ -40,7 +57,7 @@ export function Checkout({ id }: { id: string }) {
   if (q.isPending) return <PageSpinner />;
   if (!p) return <div className="mx-auto mt-10 max-w-md p-5"><Banner tone="error">{errorMessage(q.error)}</Banner><Button className="mt-4" onClick={() => void q.refetch()}>إعادة المحاولة</Button></div>;
 
-  if (p.refundPending || p.requiresReview) return <div className="mx-auto max-w-md p-6 pt-20"><Logo className="mb-8" /><Banner tone="warning" title={p.refundPending ? 'الاسترداد قيد المراجعة' : 'المعاملة قيد المراجعة'}>{p.refundPending ? 'نراجع طلب الاسترداد مع بوابة الدفع. لا يُعد مكتملًا حتى يؤكده المزود.' : 'نراجع المبلغ المدفوع مع بوابة الدفع. لا تكرر العملية حتى تتضح النتيجة.'} يمكنك التواصل مع الدعم برقم العملية: {p.id}</Banner><Button className="mt-5" variant="tonal" block loading={q.isFetching} onClick={() => void q.refetch()}>تحديث حالة المعاملة</Button><Button className="mt-3" block onClick={() => navigate('/s/lectures')}>العودة إلى حصصي</Button></div>;
+  if (p.refundPending || p.requiresReview) return <div className="mx-auto max-w-md p-6 pt-20"><Logo className="mb-8" /><Banner tone="warning" title={p.refundPending ? 'الاسترداد قيد المراجعة' : 'المعاملة قيد المراجعة'}>{p.refundPending ? 'نراجع طلب الاسترداد مع بوابة الدفع. لا يُعد مكتملًا حتى يؤكده المزود.' : 'نراجع المبلغ المدفوع مع بوابة الدفع. لا تكرر العملية حتى تتضح النتيجة.'} يمكنك التواصل مع الدعم برقم العملية: <span data-allow-copy className="select-all font-num" dir="ltr">{p.id}</span></Banner><Button className="mt-5" variant="tonal" block loading={q.isFetching} onClick={() => void q.refetch()}>تحديث حالة المعاملة</Button><Button className="mt-3" block onClick={() => navigate('/s/lectures')}>العودة إلى حصصي</Button></div>;
   return (
     <div className="grid min-h-dvh place-items-center bg-background px-5 pt-safe pb-safe">
       {p.status === 'succeeded' && <Confetti />}

@@ -21,7 +21,7 @@ import { CurriculumPicker } from '@/components/curriculum-picker';
 import { api, errorMessage } from '@/lib/api';
 import { homePath, useSession } from '@/lib/session';
 import { useCatalog } from '@/lib/catalog';
-import { Banner, Button, Card, Logo, Segmented, Select, TextField } from '@/ui';
+import { Banner, Button, Card, Logo, PageSpinner, Segmented, Select, TextField } from '@/ui';
 
 function useNext() {
   const search = new URLSearchParams(useSearch());
@@ -395,12 +395,14 @@ export function ResetPassword() {
 /** From the parent's invitation email: link if signed in as a parent, otherwise sign up with the code. */
 export function JoinParent() {
   const code = new URLSearchParams(useSearch()).get('code') ?? '';
-  const { me } = useSession();
+  const { me, loading } = useSession();
   const [, navigate] = useLocation();
   const link = useMutation({
     mutationFn: () => api('/parent/children', { body: { code } }),
     onSuccess: () => navigate('/p', { replace: true }),
   });
+  // A signed-in parent whose session is still loading must not be sent to sign-up: the code would be lost.
+  if (loading) return <PageSpinner />;
   if (!me) return <Redirect to={`/signup?role=parent&code=${encodeURIComponent(code)}`} />;
   if (me.user.role !== 'parent') return <Redirect to={homePath(me.user.role)} />;
   return (

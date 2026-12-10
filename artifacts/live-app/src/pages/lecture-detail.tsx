@@ -235,15 +235,15 @@ function TeacherLecture({ l }: { l: LectureDTO }) {
       <Sheet
         open={confirmCancel}
         onOpenChange={setConfirmCancel}
-        title="تلغي الحصة؟"
-        description="كل الطلاب اللي دفعوا هيرجعلهم فلوسهم، وهيوصلهم إيميل بالإلغاء. مينفعش ترجع في القرار ده."
+        title="إلغاء الحصة؟"
+        description="سيُرد المبلغ لكل من دفع، وتصلهم رسالة بالإلغاء. لا يمكن التراجع عن هذا القرار."
         footer={
           <>
             <Button variant="danger" block loading={cancel.isPending} onClick={() => cancel.mutate()}>
-              أيوه، الغي الحصة
+              إلغاء الحصة نهائيًا
             </Button>
             <Button variant="outlined" block onClick={() => setConfirmCancel(false)}>
-              لأ
+              تراجع
             </Button>
           </>
         }
@@ -300,8 +300,9 @@ export function QaHistory({ l, host }: { l: LectureDTO; host?: boolean }) {
       setReply('');
       setReplyTo(null);
       qc.invalidateQueries({ queryKey: ['messages', l.id] });
-      toast('اتبعت الرد، والطالب هيوصله إشعار');
+      toast('أُرسل الرد، وسيصل الطالب إشعار به');
     },
+    onError: (e) => toast(errorMessage(e)),
   });
   if (q.isPending) return <div className="skeleton h-40" />;
   const { top, answers } = threadMessages(q.data ?? []);

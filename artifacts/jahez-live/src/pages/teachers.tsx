@@ -60,7 +60,7 @@ export default function Teachers() {
                 </button>
               ))}
             </div>
-            <p className="studio-demo-note">نماذج توضيحية لملفات المدرسين وتقييماتهم قبل الإطلاق.</p>
+            <p className="studio-demo-note">أمثلة توضيحية بأسماء وصور تخيلية، وليست ملفات مدرسين حقيقيين.</p>
             {filtered.length === 0 ? (
               <EmptyState title="لا يوجد مدرسون لهذه المادة حاليًا." copy="اختر مادة أخرى لعرض المدرسين المتاحين." />
             ) : (

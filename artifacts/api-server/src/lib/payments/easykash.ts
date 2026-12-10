@@ -39,9 +39,9 @@ async function request(path: string, body: unknown): Promise<Record<string, unkn
 export const inquireEasykash = (id: string) => request("/api/cash-api/inquire", { customerReference: easykashReference(id) });
 export const easykashProvider: PaymentProvider = {
   name: "easykash",
-  async createCheckout({ payment, lecture, payer }) {
+  async createCheckout({ payment, lecture, payer, returnUrl }) {
     if (!payer.phone?.trim()) throw new Error("A customer phone number is required");
-    const data = await request("/api/directpayv1/pay", { amount: payment.amountCents / 100, currency: "EGP", cashExpiry: 1, name: payer.name, email: payer.email, mobile: payer.phone, customerReference: easykashReference(payment.id), redirectUrl: `${env.appUrl}/checkout/${payment.id}`, productName: `جاهز — ${lecture.title}` });
+    const data = await request("/api/directpayv1/pay", { amount: payment.amountCents / 100, currency: "EGP", cashExpiry: 1, name: payer.name, email: payer.email, mobile: payer.phone, customerReference: easykashReference(payment.id), redirectUrl: returnUrl, productName: `جاهز — ${lecture.title}` });
     const url = new URL(String(data.redirectUrl ?? ""));
     if (url.protocol !== "https:" || !(url.hostname === "easykash.net" || url.hostname.endsWith(".easykash.net"))) throw new Error("Unexpected EasyKash checkout host");
     return { checkoutUrl: url.toString(), providerRef: data.easykashRef ? String(data.easykashRef) : null };

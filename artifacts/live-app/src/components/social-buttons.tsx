@@ -31,11 +31,15 @@ export function SocialButtons({ mode, onComplete, linked }: {
     setPending(provider);
     setError(null);
     const native = isNative();
+    let appCode: string | undefined;
+    const onCode = (event: Event) => { appCode = (event as CustomEvent<string>).detail || undefined; };
     const popup = native ? null : window.open('about:blank', '_blank', 'popup,width=520,height=690');
     if (popup) popup.opener = null;
     try {
       if (!native && !popup) throw new Error('اسمح بفتح النوافذ المنبثقة وجرّب تاني.');
-      const { url, ticket } = await api<{ url: string; ticket: string }>('/auth/social/start', { body: { provider, mode }, signal });
+      // In the app the server releases the session only with a code that returns through gahezlive://.
+      if (native) window.addEventListener('gl:social-code', onCode);
+      const { url, ticket } = await api<{ url: string; ticket: string }>('/auth/social/start', { body: { provider, mode, client: native ? 'native' : 'web' }, signal });
       if (native) {
         const { Browser } = await import('@capacitor/browser');
         await Browser.open({ url });
@@ -45,7 +49,7 @@ export function SocialButtons({ mode, onComplete, linked }: {
 
       const deadline = Date.now() + 10 * 60_000;
       while (!signal.aborted && Date.now() < deadline) {
-        const result = await api<SocialResult | { status: 'pending' }>('/auth/social/complete', { body: { ticket }, signal });
+        const result = await api<SocialResult | { status: 'pending' }>('/auth/social/complete', { body: { ticket, ...(appCode && { code: appCode }) }, signal });
         if (result.status !== 'pending') {
           if (native) {
             const { Browser } = await import('@capacitor/browser');
@@ -60,6 +64,7 @@ export function SocialButtons({ mode, onComplete, linked }: {
     } catch (error) {
       if (!signal.aborted) setError(errorMessage(error));
     } finally {
+      window.removeEventListener('gl:social-code', onCode);
       popup?.close();
       if (attempt.current === controller) {
         attempt.current = null;

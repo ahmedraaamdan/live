@@ -36,6 +36,8 @@ export const socialSignupSchema = signupSchema.omit({ password: true }).extend({
 });
 
 export const loginSchema = z.object({ email, password: z.string().min(1, { message: "اكتب الباسورد" }) });
+export const passwordChangeSchema = z.object({ current: z.string().min(1, { message: "اكتب كلمة المرور الحالية" }).max(200), next: password });
+export const accountDeleteSchema = z.object({ password: z.string().min(1, { message: "اكتب كلمة المرور لتأكيد الحذف" }).max(200) });
 export type LoginInput = z.input<typeof loginSchema>;
 
 export const forgotSchema = z.object({ email });
@@ -146,7 +148,11 @@ export const payoutDecisionSchema = z.object({
 });
 
 /** The checkout needs a phone number; the booking step can collect a missing one. */
-export const bookingInputSchema = z.object({ phone });
+export const bookingInputSchema = z.object({
+  phone,
+  /** "app": the gateway sends the student back through the app, not the website. */
+  client: z.enum(["web", "app"]).optional().default("web"),
+});
 
 export const lectureReportSchema = z.object({
   reason: z.enum(Object.keys(REPORT_REASON_LABELS) as [ReportReason, ...ReportReason[]], { message: "اختر سبب البلاغ" }),
@@ -229,8 +235,23 @@ export const catalogUpdateSchema = z
   .object({
     subjects: z.array(catalogItemSchema).min(1, { message: "لازم يكون فيه مادة واحدة على الأقل" }).max(100),
     grades: z.array(catalogItemSchema).min(1, { message: "لازم يكون فيه صف واحد على الأقل" }).max(100),
-    curriculums: z.array(z.any()).optional(),
-    currencies: z.array(z.any()).optional(),
+    // Loose shapes (extra fields pass through), but the fields every label and price relies on must exist.
+    curriculums: z.array(z.object({
+      id: z.string().trim().min(1).max(60),
+      name: z.string().trim().min(1).max(120),
+      // Defaults keep a catalog saved before these checks loading as it was.
+      country: z.string().max(10).default("ALL"),
+      description: z.string().max(500).default(""),
+      stages: z.array(z.object({ id: z.string().default(""), name: z.string().default(""), grades: z.array(z.object({ key: z.string().min(1), label: z.string().min(1) }).passthrough()) }).passthrough()),
+      subjects: z.array(z.object({ key: z.string().min(1), label: z.string().min(1) }).passthrough()),
+    }).passthrough()).max(50).optional(),
+    currencies: z.array(z.object({
+      code: z.string().trim().regex(/^[A-Z]{3}$/, { message: "كود العملة 3 حروف إنجليزية كبيرة" }),
+      name: z.string().trim().min(1).max(60),
+      symbol: z.string().trim().min(1).max(10),
+      minPaidPriceCents: z.number().int().min(0),
+      minPayoutCents: z.number().int().min(0),
+    }).passthrough()).max(50).optional(),
   })
   .superRefine((c, ctx) => {
     if (new Set(c.subjects.map((s) => s.key)).size !== c.subjects.length) {

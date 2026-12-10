@@ -1,6 +1,7 @@
 import { ErrorBoundary } from '@/components/error-boundary';
 import { AccountSwitchBanner } from '@/components/account-switch';
 import { QueryError } from '@/components/query-error';
+import { isNative } from '@/lib/platform';
 import { lazy, Suspense, useLayoutEffect, type ReactNode } from 'react';
 import { Redirect, Route, Switch, useLocation } from 'wouter';
 import type { Role } from '@workspace/live-core';
@@ -8,11 +9,20 @@ import { AppShell } from '@/layouts/app-shell';
 import { homePath, useSession } from '@/lib/session';
 import { useCatalog } from '@/lib/catalog';
 import { Page, PageSpinner, TopBar } from '@/ui';
-import { ForgotPassword, JoinParent, Login, ResetPassword, Signup, Welcome } from '@/pages/auth';
+// Signed-in users rarely see these, so they load on demand instead of with every visit.
+const authPage = <K extends 'ForgotPassword' | 'JoinParent' | 'Login' | 'ResetPassword' | 'Signup' | 'Welcome'>(name: K) =>
+  lazy(() => import('@/pages/auth').then(m => ({ default: m[name] })));
+const ForgotPassword = authPage('ForgotPassword');
+const JoinParent = authPage('JoinParent');
+const Login = authPage('Login');
+const ResetPassword = authPage('ResetPassword');
+const Signup = authPage('Signup');
+const Welcome = authPage('Welcome');
 
 const AdminMfaGate = lazy(() => import('@/components/admin-mfa-gate').then(m => ({ default: m.AdminMfaGate })));
 const Checkout = lazy(() => import('@/pages/checkout').then(m => ({ default: m.Checkout })));
 const DevPay = lazy(() => import('@/pages/checkout').then(m => ({ default: m.DevPay })));
+const ReturnToApp = lazy(() => import('@/pages/checkout').then(m => ({ default: m.ReturnToApp })));
 const TeacherVerification = lazy(() => import('@/pages/teacher-verification').then(m => ({ default: m.TeacherVerification })));
 const VerificationQueue = lazy(() => import('@/pages/verification-admin').then(m => ({ default: m.VerificationQueue })));
 const VerificationReview = lazy(() => import('@/pages/verification-admin').then(m => ({ default: m.VerificationReview })));
@@ -91,7 +101,10 @@ export function App() {
         <Route path="/l/:code" component={PublicLecture} />
         <Route path="/teachers/:id">{p => <TeacherProfile id={p.id} />}</Route>
 
-        <Route path="/checkout/:id">{(p) => <Authed shell={false}><Checkout id={p.id} /></Authed>}</Route>
+        {/* After paying from the Android app the gateway lands here in the browser (signed out): hand back to the app. */}
+        <Route path="/checkout/:id">{(p) => !isNative() && new URLSearchParams(window.location.search).get('app') === '1'
+          ? <ReturnToApp id={p.id} />
+          : <Authed shell={false}><Checkout id={p.id} /></Authed>}</Route>
         <Route path="/dev/pay/:id">{(p) => <Authed shell={false}><DevPay id={p.id} /></Authed>}</Route>
         <Route path="/live/:id">{(p) => <Authed shell={false}><LiveRoom id={p.id} /></Authed>}</Route>
 

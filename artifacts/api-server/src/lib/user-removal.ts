@@ -42,8 +42,9 @@ import { fmtMoney } from "./format";
 export type RemovalResult = { outcome: "deleted" | "erased" } | { outcome: "skipped"; reason: string };
 
 /** What stops an account being removed: money still owed, or classes people are counting on. */
-async function blocker(tx: Tx, user: User, actor: User): Promise<string | null> {
-  if (user.id === actor.id) return "مينفعش تحذف حسابك وإنت داخل بيه.";
+async function blocker(tx: Tx, user: User, actor: User, self: boolean): Promise<string | null> {
+  if (user.id === actor.id && !self) return "مينفعش تحذف حسابك وإنت داخل بيه.";
+  if (self && user.role === "admin") return "حساب الإدارة لا يُحذف من هنا.";
   if (isSuperAdmin(user)) return "مينفعش تحذف حساب المالك.";
   const open = sql`(${lecturesTable.status} = 'live' or (${lecturesTable.status} = 'scheduled' and ${lecturesTable.startsAt} + make_interval(mins => ${lecturesTable.durationMin}) > now()))`;
   if (user.role === "teacher") {
@@ -82,14 +83,15 @@ function isForeignKeyError(err: unknown) {
   return false;
 }
 
-export async function removeUser(id: string, actor: User): Promise<RemovalResult> {
+/** `self`: the account holder deleting their own account from «حسابي» (same rules, no admin bypass). */
+export async function removeUser(id: string, actor: User, { self = false }: { self?: boolean } = {}): Promise<RemovalResult> {
   const lockedOut = await hashPassword(randomToken());
   const files: string[] = [];
   let cancelled: Lecture[] = [];
   const result = await db.transaction(async (tx): Promise<RemovalResult> => {
     const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, id)).for("update");
     if (!user || user.deletedAt) return { outcome: "skipped", reason: "الحساب مش موجود." };
-    const stopped = await blocker(tx, user, actor);
+    const stopped = await blocker(tx, user, actor, self);
     if (stopped) return { outcome: "skipped", reason: stopped };
 
     // The identity documents go in every case.

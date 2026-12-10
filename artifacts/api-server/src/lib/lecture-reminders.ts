@@ -67,7 +67,8 @@ export async function sendDueLectureReminders() {
           ) });
           if (!booking) return false;
         }
-        const retryAfter = new Date(Date.now() + 120_000);
+        // Spaced retries keep a bad address from burning the SMTP quota across the whole window.
+        const retryAfter = new Date(Date.now() + (stage === "3h" ? 30 : 5) * 60_000);
         const key = { lectureId: lecture.id, userId: user.id, startsAt: lecture.startsAt, stage };
         const claimed = await db.insert(deliveries).values({ ...key, retryAfter }).onConflictDoUpdate({
           target: [deliveries.lectureId, deliveries.userId, deliveries.startsAt, deliveries.stage],

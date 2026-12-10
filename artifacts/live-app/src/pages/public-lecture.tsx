@@ -32,7 +32,7 @@ export function PublicLecture({ params }: { params: { code: string } }) {
     mutationFn: ({ id, phone }: { id: string; phone?: string }) => requestBooking(id, me?.user.id ?? '', phone),
     onSuccess: async (r) => {
       setPhoneSheet('closed');
-      if (r.checkoutUrl && r.payment) await openCheckout(r.checkoutUrl);
+      if (r.checkoutUrl && r.payment) await openCheckout(r.checkoutUrl, `/checkout/${r.payment.id}`);
       else if (r.booking.status === 'confirmed' && q.data) {
         await cacheConfirmedBooking(qc, q.data, r.booking as typeof r.booking & { status: 'confirmed' });
         toast('تم تأكيد حجزك');

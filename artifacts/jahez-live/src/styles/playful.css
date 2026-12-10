@@ -2265,3 +2265,17 @@ img { -webkit-user-drag: none; }
     inset: -8px;
   }
 }
+
+/* The sample-data notice must be readable: it is the only thing telling visitors the cards are examples. */
+.studio-demo-note,
+.studio-discover .studio-demo-note {
+  font-size: 0.9rem;
+  font-weight: 700;
+  opacity: 1;
+}
+@media (max-width: 760px) {
+  .studio-demo-note,
+  .studio-discover .studio-demo-note {
+    font-size: 0.85rem;
+  }
+}

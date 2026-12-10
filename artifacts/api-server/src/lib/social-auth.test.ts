@@ -12,7 +12,7 @@ test("social signup, linking, account ownership and MFA", async () => {
   const dir = await mkdtemp(path.join(tmp, "social-auth-test-"));
   const originalCwd = process.cwd();
   process.chdir(dir);
-  Object.assign(process.env, { NODE_ENV: "test", PAYMENT_PROVIDER: "mock", SMTP_HOST: "", SMTP_USER: "", SMTP_PASS: "", LOG_LEVEL: "silent" });
+  Object.assign(process.env, { NODE_ENV: "test", PAYMENT_PROVIDER: "mock", SMTP_HOST: "", SMTP_USER: "", SMTP_PASS: "", LOG_LEVEL: "silent", GOOGLE_CLIENT_ID: "fixture-client", GOOGLE_CLIENT_SECRET: "fixture-secret" });
   const database = await import("@workspace/db");
   await database.initDb({ migrationsFolder: path.join(root, "lib/db/drizzle") });
   const { db, securityChallengesTable, userSecurityTable } = database;
@@ -60,6 +60,24 @@ test("social signup, linking, account ownership and MFA", async () => {
     const login = await (await complete(await checkedIdentity("social_done_login", facebook))).json() as { status: string; login: { me: { user: { id: string } } } };
     assert.equal(login.status, "authenticated");
     assert.equal(login.login.me.user.id, session.me.user.id);
+
+    // A sign-in link opened on someone else's browser must not reach the provider.
+    const started = await post("/auth/social/start", { provider: "google", mode: "login" });
+    assert.equal(started.status, 200);
+    const binder = (started.headers.get("set-cookie") ?? "").match(/gl_social_bind=([^;]+)/)?.[1];
+    assert.ok(binder, "web flows set a binding cookie");
+    const { url } = await started.json() as { url: string };
+    const launchPath = url.slice(url.indexOf("/api/") + 4);
+    assert.equal((await fetch(base + launchPath, { redirect: "manual" })).status, 403);
+    assert.equal((await fetch(base + launchPath, { redirect: "manual", headers: { Cookie: `gl_social_bind=${binder}` } })).status, 303);
+
+    // An app sign-in is released only with the code that came back through the app's own scheme.
+    const appCode = randomToken();
+    const appTicket = randomToken();
+    await db.insert(securityChallengesTable).values({ tokenHash: sha256(appTicket), purpose: "social_done_login", sessionHash: sha256(appCode), payloadEnc: sealSecret(JSON.stringify(facebook), "oauth"), expiresAt: new Date(Date.now() + 60_000) });
+    assert.deepEqual(await (await post("/auth/social/complete", { ticket: appTicket })).json(), { status: "pending" });
+    assert.deepEqual(await (await post("/auth/social/complete", { ticket: appTicket, code: randomToken() })).json(), { status: "pending" });
+    assert.equal((await (await post("/auth/social/complete", { ticket: appTicket, code: appCode })).json() as { status: string }).status, "authenticated");
 
     await db.update(userSecurityTable).set({ totpEnabledAt: new Date(), totpSecretEnc: sealSecret(newTotpSecret()) })
       .where(eq(userSecurityTable.userId, session.me.user.id));

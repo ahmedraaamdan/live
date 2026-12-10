@@ -153,7 +153,8 @@ export interface BookingDTO {
   pricePaidCents: number;
   createdAt: string;
   confirmedAt: string | null;
-  student: (PersonMini & { email: string; grade: string | null }) | null;
+  /** `email` only for admins: a teacher does not get students' addresses. */
+  student: (PersonMini & { email?: string; grade: string | null }) | null;
 }
 
 export interface PaymentDTO {
@@ -394,6 +395,8 @@ export interface LiveTokenDTO {
 export type LectureEvent =
   | { type: "message"; message: MessageDTO }
   | { type: "message_update"; message: MessageDTO }
+  /** A message the teacher removed, with any replies to it. */
+  | { type: "message_delete"; ids: string[] }
   | { type: "status"; status: LectureStatus; liveStartedAt: string | null; liveEndedAt: string | null }
   | { type: "viewers"; count: number }
   | { type: "recording"; recording: RecordingDTO }

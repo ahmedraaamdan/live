@@ -4,6 +4,8 @@ export interface CheckoutInput {
   payment: Payment;
   lecture: Lecture;
   payer: User;
+  /** Where the gateway sends the payer afterwards. */
+  returnUrl: string;
 }
 
 /**

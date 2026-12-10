@@ -59,7 +59,7 @@ test("teacher portfolios, cover ownership, reusable homework and attendance-gate
     check("student is not a public teacher", (await call(`/teachers/${student!.id}`)).status === 404);
     check("suspended teacher is not public", (await call(`/teachers/${hidden!.id}`)).status === 404);
     const input = { title: "الكهربية", subject: "physics", grade: "g12", description: "شرح مبسط", startsAt: new Date(Date.now() + 86400000).toISOString(), durationMin: 90, priceCents: 0, publish: true, listed: true, coverUrl: mine.url };
-    check("unverified teacher cannot create lectures", (await call("/lectures", teacherToken!, input)).status === 403);
+    check("unverified teacher cannot create paid lectures", (await call("/lectures", teacherToken!, { ...input, priceCents: 100_00 })).status === 403);
     // Explicit approved fixture in this isolated DB; there is no approval bypass in the HTTP API.
     const { sealSecret, newTotpSecret } = await import("./two-factor");
     await db.insert(userSecurityTable).values({ totpSecretEnc: sealSecret(newTotpSecret()), userId: teacher!.id, googleSubject: `fixture-${suffix}`, googleEmail: teacher!.email, totpEnabledAt: new Date() });

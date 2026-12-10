@@ -68,7 +68,9 @@ function LectureEmailSheet({ lecture, close }: { lecture: AdminLectureRow; close
   });
 
   const busy = send.isPending || Boolean(jobId);
-  const error = send.error ?? (previewFor === fullDraft ? preview.error : null);
+  // fullDraft is rebuilt every render, so compare contents, not identity.
+  const previewCurrent = previewFor !== null && JSON.stringify(previewFor) === JSON.stringify(fullDraft);
+  const error = send.error ?? (previewCurrent ? preview.error : null);
 
   return (
     <Sheet open onOpenChange={(open) => { if (!open && !send.isPending) close(); }} title="إيميل الحصة" description={lecture.title}
@@ -137,7 +139,7 @@ function LectureEmailSheet({ lecture, close }: { lecture: AdminLectureRow; close
               onChange={(e) => { const title = e.target.value; setDraft((d) => ({ ...d, title })); }} />
             <TextArea label="نص الرسالة" value={draft.message} maxLength={4000} rows={4} disabled={busy}
               onChange={(e) => { const message = e.target.value; setDraft((d) => ({ ...d, message })); }} />
-            {previewFor === fullDraft && preview.data && (
+            {previewCurrent && preview.data && (
               <iframe title="معاينة إيميل جاهز لايف" sandbox="" srcDoc={preview.data.html} className="h-96 w-full rounded-lg border border-outline-variant bg-white" />
             )}
           </>

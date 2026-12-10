@@ -134,7 +134,7 @@ export default function Classes() {
                 </button>
               ))}
             </div>
-            <p className="studio-demo-note">نماذج توضيحية للحصص والمدرسين. التسجيل متاح قبل الإطلاق.</p>
+            <p className="studio-demo-note">أمثلة توضيحية بأسماء وصور تخيلية، وليست حصصًا حقيقية. الحصص الحقيقية تجدها في التطبيق بعد التسجيل.</p>
 
             {filtered.length === 0 ? (
               <EmptyState
