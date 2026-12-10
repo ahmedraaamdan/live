@@ -1,5 +1,6 @@
 import { MediaUpload } from '@/components/media-upload';
 import { SocialAccounts } from '@/components/social-buttons';
+import { AccountSecurityActions } from '@/components/account-security-actions';
 import { ProfileLinksEditor, linkDraft, type LinkDraft } from '@/components/profile-links-editor';
 import { ShareTeacherCard } from '@/components/share-teacher-card';
 import { QueryError } from '@/components/query-error';
@@ -99,7 +100,7 @@ export function Account() {
                         <div>
               <p className="mb-2 text-label-md font-medium text-on-surface-variant">رمز ربط حسابك</p>
               <div className="flex items-center justify-between gap-3 rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3">
-                <span className="font-num text-xl font-bold tracking-[0.25em] text-on-surface select-all md:text-2xl" dir="ltr">
+                <span data-allow-copy className="font-num text-xl font-bold tracking-[0.25em] text-on-surface select-all md:text-2xl" dir="ltr">
                   {me.student.linkCode}
                 </span>
                 <Button
@@ -207,6 +208,7 @@ export function Account() {
             />
           )}
         </List>
+        {!me.impersonation && me.user.role !== 'admin' && <AccountSecurityActions />}
         <Button
           variant="danger-text"
           block

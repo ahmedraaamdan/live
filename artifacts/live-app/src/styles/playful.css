@@ -49,6 +49,8 @@ img { -webkit-user-drag: none; }
 @media(max-width:839px) {
  .gl-shell .gl-actionbar { bottom:calc(var(--nav-height) + var(--safe-bottom)); z-index:45; padding-bottom:12px; background:var(--surface-container-lowest); }
  .gl-shell:has(.gl-actionbar) .gl-page { padding-bottom:calc(var(--nav-height) + var(--safe-bottom) + 128px); }
+ /* The floating create button must not cover the last row of a list. */
+ .gl-shell:has(.gl-fab) .gl-page { padding-bottom:calc(var(--nav-height) + var(--safe-bottom) + 96px); }
 }
 
 /* Dark mode refinements matching stage aesthetic */

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { CheckCircle2, CornerDownLeft, MessageCircleQuestion, Pin, Send } from 'lucide-react';
-import { useMutation } from '@tanstack/react-query';
+import { CheckCircle2, CornerDownLeft, MessageCircleQuestion, Pin, Send, Trash2 } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { MessageDTO } from '@workspace/live-core';
 import { api, errorMessage } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -34,7 +34,16 @@ export function MessageItem({
   const patch = useMutation({
     mutationFn: (body: { answered?: boolean; pinned?: boolean }) => api<MessageDTO>(`/messages/${m.id}`, { method: 'PATCH', body }),
     onSuccess: (x) => onUpdate?.(x),
+    onError: (e) => toast(errorMessage(e)),
   });
+  // Live rooms also drop it through the event stream; the class page's history refetches.
+  const qc = useQueryClient();
+  const remove = useMutation({
+    mutationFn: () => api(`/messages/${m.id}`, { method: 'DELETE' }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['messages', m.lectureId] }); toast('حُذفت الرسالة'); },
+    onError: (e) => toast(errorMessage(e)),
+  });
+  const removable = host && m.author.role !== 'teacher';
   const isQuestion = m.kind === 'question';
   const fromTeacher = m.author.role === 'teacher';
   return (
@@ -69,9 +78,15 @@ export function MessageItem({
               <CheckCircle2 className="size-4" /> {m.answered ? 'لسه' : 'جاوبته شفهي'}
             </button>
             <button type="button" onClick={() => patch.mutate({ pinned: !m.pinned })} className={cn('state-layer inline-flex h-8 items-center gap-1 rounded-full px-3 text-label-md', dark ? 'text-on-stage/80' : 'text-on-surface-variant')}>
-              <Pin className="size-4" /> {m.pinned ? 'شيل التثبيت' : 'ثبّت'}
+              <Pin className="size-4" /> {m.pinned ? 'إلغاء التثبيت' : 'تثبيت'}
             </button>
           </div>
+        )}
+        {removable && (
+          <button type="button" disabled={remove.isPending} onClick={() => { if (window.confirm('حذف هذه الرسالة من شات الحصة؟')) remove.mutate(); }}
+            className={cn('state-layer mt-1 inline-flex h-8 items-center gap-1 rounded-full px-3 text-label-md', dark ? 'text-on-stage/70' : 'text-error')}>
+            <Trash2 className="size-4" /> حذف
+          </button>
         )}
       </div>
     </div>

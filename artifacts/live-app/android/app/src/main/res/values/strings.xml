@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Gahez Live</string>
+    <string name="title_activity_main">Gahez Live</string>
+    <string name="package_name">space.gahez.live</string>
+    <string name="custom_url_scheme">space.gahez.live</string>
+</resources>

@@ -65,7 +65,7 @@ export async function sendBookingConfirmed(opts: {
     robot: "dance",
     preheader: `مكانك في "${lecture.title}" محجوز.`,
     title: "حجزك اتأكد! 🎉",
-    intro: `أهلاً ${esc(student.name)}، مكانك في الحصة محجوز. هنبعتلك إيميل قبل الميعاد بعشر دقايق، وأول ما المدرس يبدأ البث هيوصلك إشعار.`,
+    intro: `أهلاً ${esc(student.name)}، مكانك في الحصة محجوز. هنبعتلك تذكير قبل الميعاد بـ3 ساعات وقبله بربع ساعة، وأول ما المدرس يبدأ البث هيوصلك إشعار.`,
     rows,
     cta: { label: "افتح الحصة", url: link(`/lectures/${lecture.id}`) },
     note: "وصلك الإيميل ده لأنك حجزت حصة على Gahez Live.",

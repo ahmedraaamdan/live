@@ -107,7 +107,14 @@ async function endForgottenLectures() {
     .select({ id: lecturesTable.id })
     .from(lecturesTable)
     .where(and(eq(lecturesTable.status, "live"), sql`${lecturesTable.startsAt} + make_interval(mins => ${lecturesTable.durationMin} + 120) < now()`));
-  for (const l of stuck) await endLecture(l.id);
+  // One class that fails to end must not keep the others live (and their money held).
+  for (const l of stuck) {
+    try {
+      await endLecture(l.id);
+    } catch (err) {
+      logger.error({ err, lectureId: l.id }, "Failed to end a forgotten lecture");
+    }
+  }
 }
 
 
@@ -129,6 +136,7 @@ export async function sendTeacherDayOneFollowups() {
         sql`${usersTable.createdAt} <= now() - interval '24 hours'`,
       ),
     )
+    .orderBy(usersTable.createdAt)
     .limit(10);
 
   for (const teacher of candidates) {
@@ -140,22 +148,16 @@ export async function sendTeacherDayOneFollowups() {
         .returning();
 
       if (!claimed) continue;
+      // A failed send keeps its claim: one marketing email lost beats one bad address
+      // coming back first every minute and blocking everyone after it.
       const sent = await sendTeacherGrowthEmail(teacher);
-      if (sent) {
-        logger.info({ teacherId: teacher.id, email: teacher.email }, "Teacher day-one marketing email sent");
-      } else {
-        await db
-          .update(teacherProfilesTable)
-          .set({ marketingEmailSentAt: null })
-          .where(eq(teacherProfilesTable.userId, teacher.id));
+      if (sent) logger.info({ teacherId: teacher.id }, "Teacher day-one marketing email sent");
+      else {
+        logger.warn({ teacherId: teacher.id }, "Teacher day-one marketing email not sent; not retrying");
         break;
       }
     } catch (err) {
-      await db
-        .update(teacherProfilesTable)
-        .set({ marketingEmailSentAt: null })
-        .where(eq(teacherProfilesTable.userId, teacher.id));
-      logger.error({ err, teacherId: teacher.id }, "Failed to send teacher day-one marketing email");
+      logger.error({ err, teacherId: teacher.id }, "Failed to send teacher day-one marketing email; not retrying");
       break;
     }
   }

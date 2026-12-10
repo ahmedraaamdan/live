@@ -5,6 +5,7 @@ import { CalendarPlus,Copy,FileCheck2,Link2,LockKeyhole,Send } from 'lucide-reac
 import { VERIFICATION_DOCUMENT_LABELS,subjectLabel, teacherVerificationInputSchema,type TeacherVerificationDTO,type TeacherVerificationInput,type VerificationDocumentType } from '@workspace/live-core';
 import { api,errorMessage } from '@/lib/api';
 import { inAppBrowserName } from '@/lib/in-app-browser';
+import { isNative } from '@/lib/platform';
 import { useMe } from '@/lib/session';
 import { MfaEnrollment } from '@/components/mfa-enrollment';
 import { VerificationDocumentUpload } from '@/components/verification-documents';
@@ -44,6 +45,16 @@ export function TeacherVerification(){
  },[]);
  const openConnectPopup=async(provider:'google'|'facebook')=>{
   setConnecting(provider);
+  if(isNative()){
+   // A WebView has no popups: sign in through the system browser, then refresh when it closes.
+   try{
+    const res=await api<{url:string}>(`/teacher/verification/social/${provider}/start`,{body:{}});
+    const {Browser}=await import('@capacitor/browser');
+    const handle=await Browser.addListener('browserFinished',()=>{void handle.remove();setConnecting(null);refresh();});
+    await Browser.open({url:res.url});
+   }catch(err){toast(errorMessage(err));setConnecting(null);}
+   return;
+  }
   const w=600,h=700;
   const l=Math.max(0,window.screenX+(window.outerWidth-w)/2);
   const t=Math.max(0,window.screenY+(window.outerHeight-h)/2);

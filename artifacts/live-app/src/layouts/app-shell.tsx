@@ -169,7 +169,7 @@ export function NotificationsButton() {
     <Link href="/notifications" className="relative grid size-9 md:size-11 place-items-center rounded-full text-on-surface-variant transition-colors hover:text-on-surface" aria-label="التنبيهات">
       <span className="state-layer absolute inset-0 rounded-full" />
       <Bell className="relative z-10 size-5 md:size-6" />
-      <CountDot count={me.unreadNotifications} className="top-1 end-1" />
+      <CountDot count={me.unreadNotifications} />
     </Link>
   );
 }

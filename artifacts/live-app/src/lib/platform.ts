@@ -11,9 +11,15 @@ export const platform = () => Capacitor.getPlatform() as 'web' | 'ios' | 'androi
  * Payment pages: in the shells they open in the system browser (Apple Pay
  * only works in Safari, not inside a WebView); on the web, a normal redirect.
  */
-export async function openCheckout(url: string) {
+export async function openCheckout(url: string, resultPath?: string) {
   if (isNative()) {
     const { Browser } = await import('@capacitor/browser');
+    // Whether the gateway hands back through gahezlive:// or the student just closes the browser,
+    // land on the result screen, which polls the payment.
+    if (resultPath) {
+      window.history.pushState(null, '', resultPath);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }
     await Browser.open({ url, presentationStyle: 'popover' });
   } else {
     window.location.assign(url);

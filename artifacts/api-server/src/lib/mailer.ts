@@ -31,14 +31,14 @@ const transport = mailConfigured
     })
   : null;
 
-/** Never throws: a failed email must not fail the booking that caused it. */
+/** Never throws: a failed email must not fail the booking that caused it. Addresses stay out of the logs. */
 export async function sendMail(mail: Mail): Promise<boolean> {
   const to = (Array.isArray(mail.to) ? mail.to : [mail.to]).filter(Boolean);
   if (to.length === 0) return false;
   try {
     if (transport) {
       await transport.sendMail({ from: env.mail.from, ...mail, to });
-      logger.info({ to, subject: mail.subject }, "Mail sent");
+      logger.info({ recipients: to.length, subject: mail.subject }, "Mail sent");
       return true;
     }
     await mkdir(env.outboxDir, { recursive: true });
@@ -46,10 +46,10 @@ export async function sendMail(mail: Mail): Promise<boolean> {
     const metadata = `to: ${to.join(", ")} | subject: ${mail.subject}`.replace(/--/g, "—");
     const header = `<!-- ${metadata} -->\n`;
     await writeFile(path.join(env.outboxDir, `${slug}.html`), header + mail.html, "utf8");
-    logger.info({ to, subject: mail.subject }, "Mail written to outbox (SMTP not configured)");
+    logger.info({ recipients: to.length, subject: mail.subject }, "Mail written to outbox (SMTP not configured)");
     return true;
   } catch (err) {
-    logger.error({ err, to, subject: mail.subject }, "Mail failed");
+    logger.error({ err, recipients: to.length, subject: mail.subject }, "Mail failed");
     return false;
   }
 }

@@ -49,6 +49,10 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     res.status(err.status).json({ error: err.message, code: err.code });
     return;
   }
+  if (err?.type === "entity.parse.failed") {
+    res.status(400).json({ error: "بيانات الطلب غير صالحة", code: "invalid_json" });
+    return;
+  }
   if (err?.type === "entity.too.large") {
     res.status(413).json({ error: "الملف أكبر من المسموح", code: "too_large" });
     return;

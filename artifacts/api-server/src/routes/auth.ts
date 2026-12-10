@@ -1,7 +1,9 @@
 import { createMfaChallenge } from "../lib/mfa-auth";
 import { assertOwnedMediaUrl } from "../lib/profile-media";
 import { Router } from "express";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, ne } from "drizzle-orm";
+import { notify } from "../lib/notify";
+import { removeUser } from "../lib/user-removal";
 import {
   db,
   parentLinksTable,
@@ -14,8 +16,10 @@ import {
   userSecurityTable,
 } from "@workspace/db";
 import {
+  accountDeleteSchema,
   forgotSchema,
   loginSchema,
+  passwordChangeSchema,
   parentInviteSchema,
   profileUpdateSchema,
   resetSchema,
@@ -28,7 +32,7 @@ import { shortCode } from "../lib/codes";
 import { loadMe } from "../lib/dto";
 import { sendParentInvite, sendPasswordReset, sendWelcome } from "../lib/emails";
 import { env } from "../lib/env";
-import { badRequest, conflict, parse, unauthorized } from "../lib/http";
+import { badRequest, conflict, forbidden, parse, unauthorized } from "../lib/http";
 import { allow, enforce, forgive, LIMITS } from "../lib/rate-limit";
 import { socialChallenge, socialFields, socialIdentityColumn, socialSignupIdentity } from "../lib/social-auth";
 
@@ -59,6 +63,7 @@ router.post("/auth/signup", async (req, res) => {
   // Before the transaction: it queries outside it, and must not wait on it.
   const linkCode = role === "student" ? await uniqueLinkCode() : "";
 
+  let linkedChild: string | null = null;
   const user = await db.transaction(async (tx) => {
     if (social && identity) {
       const [claimed] = await tx.delete(securityChallengesTable).where(socialChallenge(social.socialTicket, "social_signup")).returning();
@@ -75,9 +80,12 @@ router.post("/auth/signup", async (req, res) => {
       const child = await tx.query.studentProfilesTable.findFirst({ where: eq(studentProfilesTable.linkCode, childCode) });
       if (!child) throw badRequest("رمز ربط الطالب غير صحيح. تحقّق منه ثم حاول مجددًا.");
       await tx.insert(parentLinksTable).values({ parentId: u!.id, studentId: child.userId }).onConflictDoNothing();
+      linkedChild = child.userId;
     }
     return u!;
   });
+  // The student always learns who can now see their classes and grades.
+  if (linkedChild) await notify([linkedChild], { kind: "parent", title: `${user.name} بقى متابع حسابك كولي أمر`, link: "/me" });
 
   if (user.role === "student" && input.parentEmail) {
     const profile = await db.query.studentProfilesTable.findFirst({ where: eq(studentProfilesTable.userId, user.id) });
@@ -200,6 +208,38 @@ router.post("/me/parent-invite", async (req, res) => {
   const profile = await db.query.studentProfilesTable.findFirst({ where: eq(studentProfilesTable.userId, user.id) });
   await db.update(studentProfilesTable).set({ parentEmail: email }).where(eq(studentProfilesTable.userId, user.id));
   await sendParentInvite({ student: user, email, code: profile!.linkCode });
+  res.json({ ok: true });
+});
+
+// ---------------------------------------------------------------- account self-service
+
+/** Change the password from «حسابي». Other devices are signed out; this one stays in. */
+router.post("/me/password", async (req, res) => {
+  const user = requireUser(req);
+  if (req.impersonation) throw forbidden();
+  const input = parse(passwordChangeSchema, req.body);
+  enforce(LIMITS.loginAttempt, `password:${user.id}`);
+  if (!(await verifyPassword(input.current, user.passwordHash))) throw badRequest("كلمة المرور الحالية غير صحيحة");
+  const current = sha256(bearer(req)!);
+  await db.transaction(async (tx) => {
+    await tx.update(usersTable).set({ passwordHash: await hashPassword(input.next) }).where(eq(usersTable.id, user.id));
+    await tx.delete(sessionsTable).where(and(eq(sessionsTable.userId, user.id), ne(sessionsTable.tokenHash, current)));
+  });
+  res.json({ ok: true });
+});
+
+/**
+ * Delete one's own account, under the same rules as an owner removing it: refused while
+ * money is owed or a paid class is coming; with history, personal data is erased and the ledger kept.
+ */
+router.post("/me/delete", async (req, res) => {
+  const user = requireUser(req);
+  if (req.impersonation) throw forbidden();
+  const input = parse(accountDeleteSchema, req.body);
+  enforce(LIMITS.loginAttempt, `delete:${user.id}`);
+  if (!(await verifyPassword(input.password, user.passwordHash))) throw badRequest("كلمة المرور غير صحيحة");
+  const result = await removeUser(user.id, user, { self: true });
+  if (result.outcome === "skipped") throw badRequest(`لا يمكن حذف الحساب الآن: ${result.reason}`);
   res.json({ ok: true });
 });
 

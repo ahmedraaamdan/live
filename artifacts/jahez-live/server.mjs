@@ -5,8 +5,8 @@
  * already written an index.html per route, so a crawler gets each page's own
  * title and description without running JavaScript.
  *
- * POST /api/waitlist takes the pre-launch form and POST /api/contact the
- * contact page's form. Each emails the team the details (reply-to the
+ * POST /api/contact takes the contact page's form (the pre-launch waiting
+ * list closed when registration opened). It emails the team the details (reply-to the
  * visitor) and sends the visitor an acknowledgement, both over Zoho SMTP
  * from support@gahez.space (the only From address Zoho accepts), so every
  * Gahez product's leads land in the same inbox. Every email is rendered
@@ -53,7 +53,6 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
 };
 
-const ROLE_LABELS = { student: 'طالب', teacher: 'مدرس', parent: 'ولي أمر' };
 
 // ------------------------------------------------------------------ static
 
@@ -146,7 +145,10 @@ function allowed(ip) {
   }
   recent.push(now);
   attempts.set(ip, recent);
-  if (attempts.size > 10000) attempts.clear();
+  // Drop only devices whose window has passed: clearing everything would reset every limit at once.
+  if (attempts.size > 10000) {
+    for (const [key, times] of attempts) if (!times.some((t) => now - t < WINDOW_MS)) attempts.delete(key);
+  }
   return true;
 }
 
@@ -196,7 +198,6 @@ async function sendEmail({ to, replyTo, subject, html, text }) {
 }
 
 const LIVE_URL = 'https://live.gahez.space/';
-const INSTAGRAM_URL = 'https://www.instagram.com/gahez.space/';
 
 /**
  * wa.me wants the full international number in digits only. Egyptian
@@ -287,43 +288,6 @@ async function deliver(res, label, lead, ack) {
   return true;
 }
 
-async function waitlist(req, res) {
-  const input = await intake(req, res, 'waitlist');
-  if (!input) return;
-  const { data, name, email, phone } = input;
-  const role = ROLE_LABELS[data.role] ? data.role : 'student';
-
-  const notify = renderEmail({
-    product: 'live',
-    robot: 'desk',
-    preheader: `${name} (${ROLE_LABELS[role]}) حجز مكانه في قايمة انتظار Gahez Live.`,
-    title: 'طلب انتظار جديد على Gahez Live',
-    intro: `<strong>${esc(name)}</strong> لسه حاجز مكانه في قايمة الانتظار. دي بياناته:`,
-    rows: [...contactRows(name, email, phone), ['نوع الحساب', ROLE_LABELS[role]], ['المنتج', 'Gahez Live']],
-    ...replyCta(email, phone, 'مكانك في Gahez Live محجوز'),
-    note: TEAM_NOTE,
-  });
-  const ack = renderEmail({
-    product: 'live',
-    robot: 'dance',
-    preheader: 'مكانك في Gahez Live محجوز، وهنبعتلك أول ما التسجيل يفتح يوم 1 يناير 2027.',
-    title: 'مكانك محجوز! 🎉',
-    intro: `أهلاً ${esc(name)}، مكانك في <strong>Gahez Live</strong> اتحجز خلاص. التسجيل بيفتح يوم الإطلاق، <strong>1 يناير 2027</strong>، وهنبعتلك على الإيميل ده أول ما يفتح.`,
-    body: '<p style="margin:14px 0 0">لحد ما نفتح، تابعنا على إنستجرام عشان تشوف الجديد أول بأول. وعندك أي سؤال؟ ردّ على الإيميل ده على طول.</p>',
-    cta: { label: 'تابعنا على إنستجرام', url: INSTAGRAM_URL },
-    secondary: { label: 'live.gahez.space', url: LIVE_URL },
-    note: 'وصلك الإيميل ده لأنك سجّلت في قايمة انتظار Gahez Live.',
-  });
-
-  const sent = await deliver(
-    res,
-    'waitlist',
-    { to: LEAD_TO, replyTo: email, subject: `انتظار Gahez Live — ${name}`, ...notify },
-    { to: [email], replyTo: SUPPORT_EMAIL, subject: 'مكانك محجوز — جاهز Live', ...ack },
-  );
-  if (sent) console.log(`waitlist: ${role} joined`);
-}
-
 async function contact(req, res) {
   // A message can run to a few thousand Arabic characters (2 bytes each).
   const input = await intake(req, res, 'contact', 32 * 1024);
@@ -371,7 +335,7 @@ async function contact(req, res) {
 
 // ------------------------------------------------------------------ server
 
-const FORMS = { '/api/waitlist': waitlist, '/api/contact': contact };
+const FORMS = { '/api/contact': contact };
 
 createServer(async (req, res) => {
   try {

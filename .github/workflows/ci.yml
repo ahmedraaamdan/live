@@ -1,0 +1,51 @@
+# Checks every pull request and push to main: types, API tests and a build of
+# both apps. Deploys stay manual (git pull + docker compose on the server).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.21.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Approve build scripts
+        run: pnpm approve-builds --all
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: API tests
+        run: pnpm --filter @workspace/api-server run test
+
+      - name: Build the app
+        env:
+          BASE_PATH: /
+        run: pnpm --filter @workspace/live-app run build
+
+      - name: Build the site
+        env:
+          PORT: '5173'
+          BASE_PATH: /
+        run: pnpm --filter @workspace/jahez-live run build

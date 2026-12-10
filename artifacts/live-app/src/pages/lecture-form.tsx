@@ -102,7 +102,8 @@ export function LectureForm({ id }: { id?: string }) {
   if (id && existing.isError && !existing.data) return <><TopBar title="تعديل الحصة" back /><Page><QueryError error={existing.error} retry={existing.refetch} /></Page></>;
 
   const currencyCfg = getCurrencyConfig(form.currency);
-  const priceCents = trial ? 0 : Math.round(Number(form.priceAmount || 0) * 100);
+  // A teacher under review edits an existing class at its saved price: never turn a paid class free by accident.
+  const priceCents = trial ? (id ? existing.data?.priceCents ?? 0 : 0) : Math.round(Number(form.priceAmount || 0) * 100);
   const { teacherCents } = splitBooking(priceCents);
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => {
     const value = e.target.value;
@@ -195,10 +196,12 @@ export function LectureForm({ id }: { id?: string }) {
                     label="عملة الحصة"
                     value={form.currency}
                     onChange={(e) => setForm({ ...form, currency: e.target.value })}
-                    options={CURRENCIES.map((c) => ({
+                    // Checkout charges EGP only, so a paid class cannot be priced in another currency yet.
+                    options={CURRENCIES.filter((c) => c.code === 'EGP' || c.code === form.currency).map((c) => ({
                       value: c.code,
                       label: `${c.name} (${c.symbol})`,
                     }))}
+                    hint={form.currency === 'EGP' ? 'الدفع متاح بالجنيه المصري فقط حاليًا' : 'اختر الجنيه المصري: الدفع بالعملات الأخرى غير متاح بعد'}
                   />
                   <TextField
                     label={`سعر الحصة (${currencyCfg.symbol})`}

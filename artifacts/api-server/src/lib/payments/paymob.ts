@@ -28,7 +28,7 @@ function splitName(name: string) {
 export const paymobProvider: PaymentProvider = {
   name: "paymob",
 
-  async createCheckout({ payment, lecture, payer }) {
+  async createCheckout({ payment, lecture, payer, returnUrl }) {
     if (!cfg.secretKey || !cfg.publicKey || cfg.integrationIds.length === 0) {
       throw new Error("Paymob is not configured (PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY, PAYMOB_INTEGRATION_IDS).");
     }
@@ -54,7 +54,7 @@ export const paymobProvider: PaymentProvider = {
       customer: { first_name: first, last_name: last, email: payer.email },
       special_reference: payment.id,
       notification_url: `${env.apiUrl}/api/webhooks/paymob`,
-      redirection_url: `${env.appUrl}/checkout/${payment.id}`,
+      redirection_url: returnUrl,
       extras: { payment_id: payment.id, lecture_id: lecture.id },
     };
     const res = await fetch(`${cfg.baseUrl}/v1/intention/`, {

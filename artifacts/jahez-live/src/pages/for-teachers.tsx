@@ -10,6 +10,7 @@ import { Footer } from "@/components/marketing/footer";
 import { openSignup } from "@/lib/signup";
 import { SectionHeader } from "@/components/marketing/section-header";
 import { CTASection } from "@/components/marketing/cta-section";
+import { EarningsCalculator } from "@/components/marketing/earnings-calculator";
 import { useSeo } from "@/hooks/use-seo";
 import { routes } from "@/lib/routes";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
@@ -123,6 +124,16 @@ export default function ForTeachers() {
                 </div>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section className="section">
+          <div className="container-wide">
+            <SectionHeader
+              kicker="دخلك بوضوح"
+              title="تعرف ما يصلك قبل أن تبدأ."
+            />
+            <EarningsCalculator />
           </div>
         </section>
 

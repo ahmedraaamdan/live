@@ -1,4 +1,4 @@
-import { Bookmark, Calendar, Check, Play, Star, Users } from "lucide-react";
+import { Bookmark, Calendar, Check, Play } from "lucide-react";
 import type { ClassItem } from "@/data/classes";
 import { TeacherPhoto, teacherPhotoUrl } from "./teacher-photo";
 
@@ -58,7 +58,7 @@ export function ClassThumb({ item }: { item: ClassItem }) {
         <span
           className={item.status === "live" ? "live-dot" : "premiere-dot"}
         />
-        {item.status === "live" ? "مباشر الآن" : "حصة قادمة"}
+        {item.status === "live" ? "مثال: حصة مباشرة" : "مثال: حصة قادمة"}
       </span>
     </div>
   );
@@ -88,13 +88,9 @@ export function ClassCard({
             <i>•</i>
             <span>{item.grade}</span>
           </span>
-          {item.status === "live" ? (
+          {item.status !== "live" && item.date && (
             <span>
-              <Users size={13} /> {item.viewers}
-            </span>
-          ) : (
-            <span>
-              <Bookmark size={13} /> {item.date?.split("،")[0]}
+              <Bookmark size={13} /> {item.date}
             </span>
           )}
         </div>
@@ -108,9 +104,6 @@ export function ClassCard({
             className={`teacher-avatar ${item.avatar}`}
           />
           <span className="teacher-name">{item.teacher}</span>
-          <span className="rating">
-            <Star size={11} /> {item.rating}
-          </span>
           <button
             className={`follow-button ${followed ? "followed" : ""}`}
             aria-label={

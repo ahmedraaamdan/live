@@ -163,12 +163,12 @@ export function AdminCatalog() {
 
   const handleDeleteCurriculum = (curriculumId: string) => {
     if (currentCurriculumList.length <= 1) { toast('لا يمكن حذف كل المناهج'); return; }
+    if (save.isPending || !window.confirm('حذف هذا المنهج وكل مواده وصفوفه؟')) return;
     const nextList = currentCurriculumList.filter((c) => c.id !== curriculumId);
     persistCatalog(nextList);
     if (selectedCurriculumId === curriculumId) {
       setSelectedCurriculumId(nextList[0]?.id ?? '');
     }
-    toast('تم حذف المنهج');
   };
 
   /* -------------------------------------------------------------------------- */
@@ -199,13 +199,13 @@ export function AdminCatalog() {
   const handleDeleteSubjectFromCurriculum = (subKey: string) => {
     if (!activeCurriculum) return;
     if (activeCurriculum.subjects.length <= 1) { toast('يجب إبقاء مادة واحدة على الأقل'); return; }
+    if (save.isPending || !window.confirm('إزالة هذه المادة من المنهج؟')) return;
     const updatedCurriculum: CurriculumConfig = {
       ...activeCurriculum,
       subjects: activeCurriculum.subjects.filter((s) => s.key !== subKey),
     };
     const nextList = currentCurriculumList.map((c) => (c.id === activeCurriculum.id ? updatedCurriculum : c));
     persistCatalog(nextList);
-    toast('تمت إزالة المادة من المنهج');
   };
 
   const handleAddGradeToCurriculum = (e: FormEvent) => {
@@ -240,12 +240,13 @@ export function AdminCatalog() {
     const code = newCurrency.code.trim().toUpperCase();
     const name = newCurrency.name.trim();
     const symbol = newCurrency.symbol.trim() || code;
-    if (!code || code.length < 3) { setCurrencyError('أدخل كود العملة (3 أحرف إنجليزية مثل USD)'); return; }
+    if (!/^[A-Z]{3}$/.test(code)) { setCurrencyError('أدخل كود العملة (3 أحرف إنجليزية مثل USD)'); return; }
     if (!name) { setCurrencyError('أدخل اسم العملة بالعربي'); return; }
     if (currentCurrencyList.some((c) => c.code === code)) { setCurrencyError('هذه العملة مضافة بالفعل'); return; }
 
     const minPaid = Math.round(Number(newCurrency.minPaid || 1) * 100);
     const minPayout = Math.round(Number(newCurrency.minPayout || 5) * 100);
+    if (!Number.isFinite(minPaid) || !Number.isFinite(minPayout) || minPaid < 0 || minPayout < 0) { setCurrencyError('أدخل أرقامًا صحيحة للحد الأدنى'); return; }
 
     const created: CurrencyConfig = {
       code,
@@ -264,9 +265,9 @@ export function AdminCatalog() {
   const handleDeleteCurrency = (code: string) => {
     if (currentCurrencyList.length <= 1) { toast('لا يمكن حذف كل العملات'); return; }
     if (code === 'EGP') { toast('لا يمكن حذف الجنيه المصري كعملة أساسية'); return; }
+    if (save.isPending || !window.confirm(`حذف العملة ${code}؟`)) return;
     const nextList = currentCurrencyList.filter((c) => c.code !== code);
     persistCatalog(undefined, nextList);
-    toast('تم حذف العملة');
   };
 
   /* -------------------------------------------------------------------------- */
@@ -381,8 +382,8 @@ export function AdminCatalog() {
                     size="sm"
                     disabled={save.isPending}
                     onClick={() => {
+                      if (!window.confirm('استبدال كل المناهج الحالية بالمناهج الافتراضية؟ ستضيع تعديلاتك عليها.')) return;
                       persistCatalog(DEFAULT_CURRICULUMS);
-                      toast('تمت استعادة المناهج الافتراضية');
                     }}
                   >
                     <RotateCcw /> استعادة الافتراضي
@@ -615,8 +616,8 @@ export function AdminCatalog() {
                     size="sm"
                     disabled={save.isPending}
                     onClick={() => {
+                      if (!window.confirm('استبدال كل العملات الحالية بالعملات الافتراضية؟')) return;
                       persistCatalog(undefined, DEFAULT_CURRENCIES);
-                      toast('تمت استعادة العملات الافتراضية');
                     }}
                   >
                     <RotateCcw /> استعادة الافتراضي
@@ -709,6 +710,7 @@ export function AdminCatalog() {
                       size="sm"
                       disabled={save.isPending}
                       onClick={() => {
+                        if (!window.confirm('استبدال القائمة الحالية بالقائمة الافتراضية؟')) return;
                         commitLegacyList(legacyTab, (legacyTab === 'subjects' ? DEFAULT_SUBJECTS : DEFAULT_GRADES).map((it) => ({ ...it })));
                       }}
                     >
@@ -745,7 +747,7 @@ export function AdminCatalog() {
                             size="sm"
                             label="حذف"
                             disabled={activeItems.length <= 1 || save.isPending}
-                            onClick={() => commitLegacyList(legacyTab, activeItems.filter((it) => it.key !== item.key))}
+                            onClick={() => { if (window.confirm(`حذف «${item.label}»؟`)) commitLegacyList(legacyTab, activeItems.filter((it) => it.key !== item.key)); }}
                           >
                             <Trash2 className="text-error" />
                           </IconButton>

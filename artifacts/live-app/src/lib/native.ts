@@ -12,6 +12,12 @@ export async function initNative() {
   await App.addListener('appUrlOpen', ({ url }) => {
     try {
       const u = new URL(url);
+      // gahezlive://auth/social?code=… finishes a Google/Facebook sign-in started in this app.
+      if (u.protocol === 'gahezlive:' && u.host === 'auth' && u.pathname === '/social') {
+        void Browser.close().catch(() => undefined);
+        window.dispatchEvent(new CustomEvent('gl:social-code', { detail: u.searchParams.get('code') ?? '' }));
+        return;
+      }
       // gahezlive://checkout/123 → host "checkout", path "/123".
       const path = u.protocol.startsWith('http') ? u.pathname + u.search : `/${u.host}${u.pathname}${u.search}`;
       void Browser.close().catch(() => undefined);

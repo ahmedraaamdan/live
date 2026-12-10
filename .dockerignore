@@ -11,3 +11,8 @@ tmp
 *.tar.gz
 .codex
 .agents
+
+# Not needed to build the images
+docs
+artifacts/live-app/android
+artifacts/live-app/ios

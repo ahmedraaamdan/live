@@ -2,8 +2,7 @@
 <html lang="ar" dir="rtl" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <script>document.addEventListener("gesturestart", function (e) { e.preventDefault(); });</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!--seo:start-->
     <!-- Replaced per route at build time by scripts/generate-seo-html.mjs. -->
     <meta name="robots" content="index, follow" />
@@ -27,9 +26,12 @@
     <script>try{const theme=localStorage.getItem('gahez-live-theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme}catch{}</script>
 
     <!-- Google Analytics 4: the live.gahez.space stream. Route changes are
-         counted by GA4's enhanced measurement, so the SPA is measured too. -->
+         counted by GA4's enhanced measurement, so the SPA is measured too.
+         Consent Mode: no analytics cookies until the visitor accepts in the
+         bar from consent.js; the choice is kept in localStorage. -->
+    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}var c=null;try{c=localStorage.getItem('gahez-consent')}catch(e){}gtag('consent','default',{analytics_storage:c==='granted'?'granted':'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});gtag("js",new Date());gtag("config","G-9MSQBJYEK1");</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-9MSQBJYEK1"></script>
-    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","G-9MSQBJYEK1");</script>
+    <script defer src="%BASE_URL%consent.js"></script>
   </head>
   <body>
     <script defer src="%BASE_URL%gahez-toggle.js" data-mode="chip" data-on="#e11d48"></script>

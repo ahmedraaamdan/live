@@ -76,7 +76,7 @@ export function TeacherHome() {
             {q.isPending && [0, 1].map((i) => <LectureCardSkeleton key={i} />)}
             {d?.upcoming.slice(next?.status === 'live' ? 0 : 1, 7).map((l) => <LectureCard key={l.id} lecture={l} />)}
           </div>
-          {d && d.upcoming.length <= 1 && next && <p className="py-6 text-center text-body-md text-on-surface-variant">لا توجد حصص أخرى مجدولة.</p>}
+          {d && d.upcoming.length <= (next?.status === 'live' ? 0 : 1) && next && <p className="py-6 text-center text-body-md text-on-surface-variant">لا توجد حصص أخرى مجدولة.</p>}
         </section>
       </Page>
       <Fab label="حصة جديدة" onClick={() => navigate('/t/lectures/new')}>

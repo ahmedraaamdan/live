@@ -55,6 +55,7 @@ export function LiveRoom({ id }: { id: string }) {
     id,
     (e: LectureEvent) => {
       if (e.type === 'message' || e.type === 'message_update') upsert(e.message);
+      else if (e.type === 'message_delete') setMessages((cur) => cur.filter((x) => !e.ids.includes(x.id)));
       else if (e.type === 'viewers') setViewers(e.count);
       else if (e.type === 'status') qc.setQueryData<LectureDTO>(['lecture', id], (old) => (old ? { ...old, status: e.status, liveStartedAt: e.liveStartedAt, liveEndedAt: e.liveEndedAt } : old));
       else if (e.type === 'board') board.receive(e.ops);

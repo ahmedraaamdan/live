@@ -239,8 +239,7 @@ export default function Home() {
               ))}
             </div>
             <p className="studio-demo-note">
-              <Radio size={13} /> نماذج توضيحية للحصص والمدرسين. التسجيل متاح
-              قبل الإطلاق.
+              <Radio size={13} /> أمثلة توضيحية بأسماء وصور تخيلية، وليست حصصًا حقيقية. الحصص الحقيقية تجدها في التطبيق بعد التسجيل.
             </p>
             {subject === "الكل" ? (
               <ClassCarousel>
